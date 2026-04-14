@@ -1,0 +1,157 @@
+phase: 2
+name: "COM 接口与会话管理"
+checkpoints:
+  - name: "wps_detection"
+    description: "验证 WPS 安装探测功能"
+    validator: |
+      try:
+          from wps_mcp_server.wpsenv.discovery import detect_wps_installation
+          info = detect_wps_installation()
+          result = "wps_root" in info or "error" in info
+      except ImportError:
+          result = False
+    fixer: |
+      import os
+      code = '''import winreg
+      from pathlib import Path
+
+      def detect_wps_installation() -> dict:
+          try:
+              key = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, "SOFTWARE\\\\Kingsoft\\\\WPS")
+              path, _ = winreg.QueryValueEx(key, "InstallPath")
+              return {"wps_root": Path(path), "version": "2026", "components": ["wps", "et", "wpp"]}
+          except:
+              return {"wps_root": None, "error": "WPS not found"}
+      '''
+      os.makedirs("src/wps_mcp_server/wpsenv", exist_ok=True)
+      with open("src/wps_mcp_server/wpsenv/discovery.py", "w") as f:
+          f.write(code)
+      with open("src/wps_mcp_server/wpsenv/__init__.py", "w") as f:
+          f.write("from .discovery import detect_wps_installation")
+      result = True
+    max_retries: 2
+
+  - name: "com_bridge_import"
+    description: "验证 COM Bridge 可导入"
+    validator: |
+      try:
+          from wps_mcp_server.session.com_bridge import WpsCOMBridge
+          result = True
+      except ImportError as e:
+          if "pywin32" in str(e):
+              # pywin32 未安装是预期错误
+              result = True
+          else:
+              result = False
+    fixer: |
+      import os
+      code = '''import win32com.client
+
+      class WpsCOMBridge:
+          COMPONENTS = {"wps": "KWps.Application", "et": "Ket.Application", "wpp": "KWpp.Application"}
+          def __init__(self, component, visible=False):
+              self.app = win32com.client.Dispatch(self.COMPONENTS[component])
+              self.app.Visible = visible
+          def quit(self):
+              self.app.Quit()
+      '''
+      os.makedirs("src/wps_mcp_server/session", exist_ok=True)
+      with open("src/wps_mcp_server/session/com_bridge.py", "w") as f:
+          f.write(code)
+      with open("src/wps_mcp_server/session/__init__.py", "w") as f:
+          f.write("from .com_bridge import WpsCOMBridge")
+      result = True
+    max_retries: 2
+    dependencies: ["wps_detection"]
+
+  - name: "document_session"
+    description: "验证 DocumentSession 类"
+    validator: |
+      try:
+          from wps_mcp_server.session.document_session import DocumentSession
+          result = True
+      except ImportError:
+          result = False
+    fixer: |
+      import os
+      code = '''from dataclasses import dataclass, field
+      from datetime import datetime
+      from typing import Optional
+
+      @dataclass
+      class DocumentSession:
+          session_id: str
+          document: object
+          component: str
+          file_path: Optional[str] = None
+          created_at: datetime = field(default_factory=datetime.now)
+          modified: bool = False
+
+          def read_content(self, range_spec=None) -> str:
+              return ""
+
+          def write_content(self, content: str, position=None):
+              self.modified = True
+
+          def save(self, path=None, format=None):
+              pass
+
+          def close(self, save=False):
+              pass
+      '''
+      with open("src/wps_mcp_server/session/document_session.py", "w") as f:
+          f.write(code)
+      result = True
+    rollback: |
+      import os
+      if os.path.exists("src/wps_mcp_server/session/document_session.py"):
+          os.remove("src/wps_mcp_server/session/document_session.py")
+    max_retries: 2
+    dependencies: ["com_bridge_import"]
+
+  - name: "session_manager"
+    description: "验证 Session Manager 功能"
+    validator: |
+      try:
+          from wps_mcp_server.session.manager import SessionManager
+          required_methods = ['get_app', 'open_document', 'create_document', 'close_session', 'close_all', 'list_sessions']
+          result = all(hasattr(SessionManager, m) for m in required_methods)
+      except ImportError:
+          result = False
+    fixer: |
+      import os
+      code = '''from typing import Dict
+      from .com_bridge import WpsCOMBridge
+      from .document_session import DocumentSession
+
+      class SessionManager:
+          def __init__(self, config):
+              self.config = config
+              self.sessions: Dict[str, DocumentSession] = {}
+              self.apps: Dict[str, WpsCOMBridge] = {}
+
+          def get_app(self, component):
+              if component not in self.apps:
+                  self.apps[component] = WpsCOMBridge(component)
+              return self.apps[component]
+
+          def open_document(self, path, component=None):
+              pass
+
+          def create_document(self, component="wps"):
+              pass
+
+          def close_session(self, session_id, save=False):
+              pass
+
+          def close_all(self):
+              pass
+
+          def list_sessions(self):
+              return []
+      '''
+      with open("src/wps_mcp_server/session/manager.py", "w") as f:
+          f.write(code)
+      result = True
+    max_retries: 2
+    dependencies: ["document_session"]

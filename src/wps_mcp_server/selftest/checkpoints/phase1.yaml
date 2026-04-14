@@ -1,0 +1,141 @@
+phase: 1
+name: "项目初始化与基础框架"
+checkpoints:
+  - name: "project_structure"
+    description: "验证项目目录结构"
+    validator: |
+      import os
+      required_dirs = [
+          "src/wps_mcp_server",
+          "src/wps_mcp_server/tools",
+          "src/wps_mcp_server/session",
+          "src/wps_mcp_server/wpsenv",
+          "src/wps_mcp_server/skills",
+          "src/wps_mcp_server/selftest",
+          "tests"
+      ]
+      result = all(os.path.exists(d) for d in required_dirs)
+    fixer: |
+      import os
+      for d in ["src/wps_mcp_server", "src/wps_mcp_server/tools", "src/wps_mcp_server/session",
+                "src/wps_mcp_server/wpsenv", "src/wps_mcp_server/skills", "src/wps_mcp_server/selftest",
+                "tests"]:
+          os.makedirs(d, exist_ok=True)
+      result = True
+    rollback: |
+      pass
+    max_retries: 1
+
+  - name: "python_package_config"
+    description: "验证 Python 包配置文件"
+    validator: |
+      import os
+      result = all(os.path.exists(f) for f in ["pyproject.toml", "requirements.txt"])
+    fixer: |
+      import os
+      pyproject = '''[project]
+      name = "wps-mcp-server"
+      version = "0.1.0"
+      requires-python = ">=3.10"
+      dependencies = ["mcp>=1.0.0", "pywin32>=300"]
+      '''
+      with open("pyproject.toml", "w") as f:
+          f.write(pyproject)
+      with open("requirements.txt", "w") as f:
+          f.write("mcp>=1.0.0\npywin32>=300\n")
+      result = True
+    rollback: |
+      import os
+      for f in ["pyproject.toml", "requirements.txt"]:
+          if os.path.exists(f):
+              os.remove(f)
+    max_retries: 2
+
+  - name: "pip_install"
+    description: "验证 pip install -e . 成功"
+    validator: |
+      import subprocess
+      result = subprocess.run(["pip", "show", "wps-mcp-server"], capture_output=True).returncode == 0
+    fixer: |
+      import subprocess
+      subprocess.run(["pip", "install", "-e", "."], capture_output=True)
+      result = subprocess.run(["pip", "show", "wps-mcp-server"], capture_output=True).returncode == 0
+    rollback: |
+      import subprocess
+      subprocess.run(["pip", "uninstall", "-y", "wps-mcp-server"])
+    max_retries: 3
+
+  - name: "config_module"
+    description: "验证 config.py 可导入"
+    validator: |
+      try:
+          from wps_mcp_server.config import Config, parse_args
+          result = True
+      except ImportError:
+          result = False
+    fixer: |
+      import os
+      code = '''from dataclasses import dataclass
+      from pathlib import Path
+
+      @dataclass
+      class Config:
+          wps_root: Path
+          display_mode: str = "visible"
+
+      def parse_args() -> Config:
+          import argparse
+          parser = argparse.ArgumentParser()
+          parser.add_argument("--wps-root", required=True)
+          args = parser.parse_args()
+          return Config(wps_root=Path(args.wps_root))
+      '''
+      os.makedirs("src/wps_mcp_server", exist_ok=True)
+      with open("src/wps_mcp_server/config.py", "w") as f:
+          f.write(code)
+      result = True
+    rollback: |
+      import os
+      if os.path.exists("src/wps_mcp_server/config.py"):
+          os.remove("src/wps_mcp_server/config.py")
+    max_retries: 2
+    dependencies: ["python_package_config"]
+
+  - name: "mcp_server_startup"
+    description: "验证 MCP Server 能响应 initialize"
+    validator: |
+      import subprocess
+      import json
+      proc = subprocess.Popen(
+          ["python", "-m", "wps_mcp_server", "--wps-root=test"],
+          stdin=subprocess.PIPE,
+          stdout=subprocess.PIPE,
+          stderr=subprocess.PIPE
+      )
+      req = json.dumps({"jsonrpc":"2.0","id":1,"method":"initialize","params":{}})
+      stdout, stderr = proc.communicate(input=req.encode() + b"\n", timeout=5)
+      proc.terminate()
+      result = "protocolVersion" in stdout.decode() or "result" in stdout.decode()
+    fixer: |
+      import os
+      code = '''from mcp.server import Server
+      from mcp.server.stdio import stdio_server
+
+      async def main():
+          server = Server("wps-mcp-server")
+          async with stdio_server() as (r, w):
+              await server.run(r, w)
+
+      if __name__ == "__main__":
+          import asyncio
+          asyncio.run(main())
+      '''
+      with open("src/wps_mcp_server/server.py", "w") as f:
+          f.write(code)
+      result = True
+    rollback: |
+      import os
+      if os.path.exists("src/wps_mcp_server/server.py"):
+          os.remove("src/wps_mcp_server/server.py")
+    max_retries: 3
+    dependencies: ["config_module"]

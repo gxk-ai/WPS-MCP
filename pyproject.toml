@@ -1,0 +1,36 @@
+[project]
+name = "wps-mcp-server"
+version = "0.1.0"
+description = "MCP Server for WPS Office automation"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "WPS MCP Team"}]
+keywords = ["mcp", "wps", "office", "automation"]
+
+dependencies = [
+    "mcp>=1.0.0",
+    "pywin32>=300",
+    "python-dotenv>=1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "pytest-asyncio>=0.20.0",
+    "pytest-mock>=3.10.0",
+]
+
+[project.scripts]
+wps-mcp-server = "wps_mcp_server.main:main"
+
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

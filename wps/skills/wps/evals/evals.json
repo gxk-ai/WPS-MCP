@@ -1,0 +1,62 @@
+{
+  "skill_name": "wps",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Create a new Word document with the title 'Project Report' and three paragraphs about software development best practices. Save it as report.docx in my Documents folder.",
+      "expected_output": "A .docx file containing the specified title and three paragraphs",
+      "files": [],
+      "expectations": [
+        "The output includes a .docx file",
+        "The document contains 'Project Report' as title",
+        "The document has three paragraphs about software development"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "I have an Excel file called 'sales_data.xlsx' in my Downloads folder. Read the data from cells A1 to D20 and tell me what's in it. Also add a SUM formula in cell E1 to calculate the total of column D.",
+      "expected_output": "Extracted data from spreadsheet and added SUM formula",
+      "files": ["evals/files/sales_data.xlsx"],
+      "expectations": [
+        "The output shows data from A1:D20",
+        "A SUM formula was added to cell E1",
+        "The formula references column D"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "Create a PowerPoint presentation with 5 slides: a title slide, two content slides about AI trends, a slide with a table comparing different AI models, and a conclusion slide. Save it as ai_trends.pptx.",
+      "expected_output": "A 5-slide presentation with specified structure",
+      "files": [],
+      "expectations": [
+        "The output includes a .pptx file",
+        "The presentation has 5 slides",
+        "Slide 1 is a title slide",
+        "One slide contains a table"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "Open the document 'meeting_notes.docx' and replace all instances of 'TODO' with 'COMPLETED'. Save the modified document.",
+      "expected_output": "Document with TODO replaced by COMPLETED",
+      "files": ["evals/files/meeting_notes.docx"],
+      "expectations": [
+        "The document was opened successfully",
+        "All 'TODO' instances were replaced with 'COMPLETED'",
+        "The document was saved"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "Create an Excel spreadsheet with a table of monthly expenses: columns for Date, Category, Amount, and Notes. Add 10 sample rows of data and create a pie chart showing expenses by category.",
+      "expected_output": "Excel file with data table and pie chart",
+      "files": [],
+      "expectations": [
+        "The output includes an Excel file",
+        "The file has columns: Date, Category, Amount, Notes",
+        "The file contains 10 data rows",
+        "A pie chart was created"
+      ]
+    }
+  ]
+}
